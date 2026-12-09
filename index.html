@@ -383,7 +383,7 @@ document.querySelectorAll("#stationBar button").forEach(b=>b.addEventListener("c
     g.fillText(text, 256, 66);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true}));
-    sp.scale.set(4.4, 1.1, 1); return sp;
+    sp.scale.set(2.6, 0.65, 1); return sp;
   }
   const desks = [];
   const defs = [
@@ -437,6 +437,7 @@ document.querySelectorAll("#stationBar button").forEach(b=>b.addEventListener("c
   window.addEventListener("keyup", e=>{ keys[e.key.toLowerCase()] = false; });
   function size(){ const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
   window.addEventListener("resize", size); size();
+  const _lv = new THREE.Vector3(), _lc = new THREE.Vector3();
   function tick(){
     const sp = 0.09;
     const fwd = new THREE.Vector3(-Math.sin(rig.yaw), 0, -Math.cos(rig.yaw));
@@ -450,7 +451,18 @@ document.querySelectorAll("#stationBar button").forEach(b=>b.addEventListener("c
     camera.position.copy(rig.pos);
     camera.rotation.set(0, 0, 0);
     camera.rotateY(rig.yaw); camera.rotateX(rig.pitch);
-    desks.forEach(g=>{ const s=g.userData.label; if(!s) return; const d=Math.hypot(camera.position.x-g.position.x, camera.position.y-2.9, camera.position.z-g.position.z); const w=Math.max(1.6,Math.min(4.4,d*0.44)); s.scale.set(w,w/4,1); });
+    desks.forEach(g=>{ const s=g.userData.label; if(!s) return; const d=Math.hypot(camera.position.x-g.position.x, camera.position.y-2.9, camera.position.z-g.position.z); const w=Math.max(1.2,Math.min(2.6,d*0.30)); s.scale.set(w,w/4,1);
+      // Keep the whole label inside the canvas: project the desk anchor, clamp the
+      // centre in NDC by the label's own half-size, then put the sprite back in the world.
+      s.position.set(0, 2.9, 0); s.getWorldPosition(_lv); _lc.copy(_lv); camera.worldToLocal(_lc);
+      const depth=-_lc.z;
+      if(depth>0.5){ const tanV=Math.tan(Math.PI/6), tanH=tanV*camera.aspect;
+        const hw=(w/2)/(depth*tanH), hh=(w/8)/(depth*tanV), m=0.03;
+        const nx=_lc.x/(depth*tanH), ny=_lc.y/(depth*tanV);
+        const limX=Math.max(0,1-hw-m), limY=Math.max(0,1-hh-m);
+        const cx=Math.max(-limX,Math.min(limX,nx)), cy=Math.max(-limY,Math.min(limY,ny));
+        if(cx!==nx||cy!==ny){ _lc.set(cx*depth*tanH, cy*depth*tanV, -depth); camera.localToWorld(_lc); g.worldToLocal(_lc); s.position.copy(_lc); } }
+    });
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
